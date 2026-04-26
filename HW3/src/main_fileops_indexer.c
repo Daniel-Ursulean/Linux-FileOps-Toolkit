@@ -21,7 +21,7 @@ int gestioneaza_header(int fd)
         memset(&h, 0, sizeof(DbHeader));
         strncpy(h.magic, MAGIC_IDX, 4);
         h.format_version = FORMAT_VERSION;
-        h.snapshot_id    = (unsigned long) time(NULL);
+        h.snapshot_id = (unsigned long) time(NULL) ^ ((unsigned long) getpid() << 16);
         h.snapshot_state = SNAPSHOT_OPEN;
         h.active_writers = 1;
         h.record_count   = 0;
@@ -211,3 +211,4 @@ int main(int argc, char *argv[])
     close(fd);
     return 0;
 }
+

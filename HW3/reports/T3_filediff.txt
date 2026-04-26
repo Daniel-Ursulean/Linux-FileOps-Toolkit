@@ -1,0 +1,10 @@
+=== DIFF FISIERE ===
+Vechi: data/index_vechi.db (snapshot_id=1283617438, 5 inregistrari)
+Nou:   data/index.db (snapshot_id=1279816350, 4 inregistrari)
+
+[DISPARUT]  ./tests/t3_concurrency.sh
+
+=== SUMAR ===
+Aparute:    0
+Disparute:  1
+Modificate: 0

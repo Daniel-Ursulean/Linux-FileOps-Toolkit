@@ -1,0 +1,17 @@
+=== DIFF PROCESE ===
+Vechi: data/proc_vechi.db (snapshot_id=1281389214, 266 inregistrari)
+Nou:   data/proc.db (snapshot_id=1280668318, 262 inregistrari)
+
+[DISPARUT]  PID=9599 (bash)
+[DISPARUT]  PID=9600 (bash)
+[DISPARUT]  PID=9601 (bash)
+[DISPARUT]  PID=9614 (proc_snapshot)
+[DISPARUT]  PID=9615 (proc_snapshot)
+[DISPARUT]  PID=9616 (proc_snapshot)
+[APARUT]    PID=9654 (bash)
+[APARUT]    PID=9659 (proc_snapshot)
+
+=== SUMAR ===
+Aparute:    2
+Disparute:  6
+Modificate: 0

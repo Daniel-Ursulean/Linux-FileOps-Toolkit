@@ -1,0 +1,2 @@
+Rezultate
+Test tests/t3_concurrency.sh: PASS

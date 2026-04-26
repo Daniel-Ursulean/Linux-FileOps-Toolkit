@@ -143,4 +143,6 @@ int db_header_valid(DbHeader *h, const char *magic_asteptat)
     if (h->format_version != FORMAT_VERSION)
         return 0;
     return 1;
-}
+}// test
+// test
+// test

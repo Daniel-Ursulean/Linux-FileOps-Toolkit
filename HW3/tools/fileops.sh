@@ -97,24 +97,24 @@ function clean ()
 function test ()
 {
    mkdir -p reports
-   touch reports/T2_tests.txt
-   echo "Rezultate" > reports/T2_tests.txt
-   find tests -name "*.sh" | while read -r fis
+   echo "Rezultate" > reports/T3_tests.txt
+
+   for fis in $(find tests -name "*.sh")
    do
       bash "$fis"
       if [ $? -ne 0 ] ; then
-         echo "Test $fis: FAIL" >> reports/T2_tests.txt
+         echo "Test $fis: FAIL" >> reports/T3_tests.txt
       else
-         echo "Test $fis: PASS" >> reports/T2_tests.txt
+         echo "Test $fis: PASS" >> reports/T3_tests.txt
       fi
    done
-   if grep -q "FAIL" reports/T2_tests.txt; then
+
+   if grep -q "FAIL" reports/T3_tests.txt; then
       return 1
    else
       return 0
    fi
 }
-
 #main
 
 log_file="logs/fileops_$(date "+%Y%m%d_%H%M%S").log"
