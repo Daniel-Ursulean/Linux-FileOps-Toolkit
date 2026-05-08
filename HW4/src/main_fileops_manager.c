@@ -12,9 +12,9 @@
 void init_ipc(IpcHeader *header, int num_workers, int max_depth)
 {
     strncpy(header->magic, IPC_MAGIC, 4);
-    header->version      = IPC_VERSION;
-    header->num_workers  = num_workers;
-    header->max_depth    = max_depth;
+    header->version= IPC_VERSION;
+    header->num_workers = num_workers;
+    header->max_depth = max_depth;
     header->workers_done = 0;
     sem_init(&header->sem_workers_done, 1, 1);
 
@@ -25,7 +25,7 @@ void init_ipc(IpcHeader *header, int num_workers, int max_depth)
     jobs->active_jobs =0;
     sem_init(&jobs->sem_space, 1, MAX_JOBS);
     sem_init(&jobs->sem_items, 1, 0);
-    sem_init(&jobs->sem_lock,  1, 1);
+    sem_init(&jobs->sem_lock, 1, 1);
 
     ResultChannel *channels = (ResultChannel *) ((void *)jobs + sizeof(JobQueue));
     int i;
@@ -40,6 +40,30 @@ void init_ipc(IpcHeader *header, int num_workers, int max_depth)
     }
     WorkerStats *stats = (WorkerStats *)((void *)channels + MAX_WORKERS * sizeof(ResultChannel));
     memset(stats, 0, MAX_WORKERS * sizeof(WorkerStats));
+}
+
+void porneste_workeri(int num_workers, char *ipc_path, pid_t *pids)
+{
+    int i;
+    for (i = 0; i < num_workers; i++) 
+    {
+        pid_t pid = fork();
+        if (pid == 0) {
+            char id_str[16];
+            snprintf(id_str, sizeof(id_str), "%d", i);
+            execl("bin/fileops_worker", "fileops_worker","--worker-id", id_str, "--ipc", ipc_path, NULL);
+            perror("execl");
+            exit(1);
+        } 
+        else if (pid > 0) {
+            pids[i] = pid;
+            //printf("Worker %d pornit cu PID %d\n", i, pid);
+        } 
+        else {
+            perror("fork");
+            exit(1);
+        }
+    }
 }
 
 int main(int argc, char *argv[])
@@ -102,12 +126,23 @@ int main(int argc, char *argv[])
     if (ipc_mem == MAP_FAILED) { perror("mmap"); return 1; }
     close(fd_ipc); 
 
-    IpcHeader *header  = (IpcHeader *) ipc_mem;
-    JobQueue *jobs    = (JobQueue *) (ipc_mem + sizeof(IpcHeader));
+    IpcHeader *header = (IpcHeader *) ipc_mem;
+    JobQueue *jobs = (JobQueue *) (ipc_mem + sizeof(IpcHeader));
     ResultChannel *channels = (ResultChannel *)(ipc_mem + sizeof(IpcHeader) + sizeof(JobQueue));
-    WorkerStats  *stats   = (WorkerStats *) (ipc_mem + sizeof(IpcHeader) + sizeof(JobQueue) + MAX_WORKERS * sizeof(ResultChannel));
+    WorkerStats *stats = (WorkerStats *) (ipc_mem + sizeof(IpcHeader) + sizeof(JobQueue) + MAX_WORKERS * sizeof(ResultChannel));
 
     init_ipc(header, num_workers, max_depth);
+
+    strncpy(jobs->buffer[0].path,root, MAX_PATH - 1);
+    jobs->buffer[0].depth = 0;
+    jobs->tail= 1;
+    jobs->count = 1;
+    jobs->active_jobs = 0;
+    sem_post(&jobs->sem_items);
+
+    pid_t pids[MAX_WORKERS];
+    porneste_workeri(num_workers, ipc_path, pids);
+
 
     return 0;
 }
