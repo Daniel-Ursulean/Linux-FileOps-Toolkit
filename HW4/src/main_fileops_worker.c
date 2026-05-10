@@ -12,7 +12,94 @@
 #include <openssl/sha.h>
 #include "../include/ipc_format.h"
 
-void proceseaza_job(Job job, IpcHeader *header, JobQueue *jobs,ResultChannel *canal, WorkerStats *stats, int max_depth);
+void calculeaza_sha256(const char *path, unsigned char *hash)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        memset(hash, 0, 32);
+        return;
+    }
+
+    SHA256_CTX ctx;
+    SHA256_Init(&ctx);
+
+    unsigned char buffer[4096];
+    int cititi;
+    while ((cititi = fread(buffer, 1, sizeof(buffer), f)) > 0)
+        SHA256_Update(&ctx, buffer, cititi);
+    SHA256_Final(hash, &ctx);
+    fclose(f);
+}
+
+void proceseaza_job(Job job, IpcHeader *header, JobQueue *jobs,ResultChannel *canal, WorkerStats *stats, int max_depth)
+{
+    DIR *dir = opendir(job.path);
+    if (dir == NULL) {
+        perror(job.path);
+        return;
+    }
+
+    struct dirent *intrare;
+    while ((intrare = readdir(dir)) != NULL) {
+
+        if (strcmp(intrare->d_name, ".") == 0 || strcmp(intrare->d_name, "..") == 0)
+            continue;
+
+        char cale[MAX_PATH];
+        snprintf(cale, sizeof(cale), "%s/%s", job.path, intrare->d_name);
+
+        struct stat st;
+        if (lstat(cale, &st) == -1) 
+        {
+            perror(cale);
+            continue;
+        }
+        if (S_ISLNK(st.st_mode)) {
+            continue;
+        } else if (S_ISDIR(st.st_mode)) {
+            if (max_depth != -1 && job.depth + 1 > max_depth)
+                continue;
+
+            Job job_nou;
+            strncpy(job_nou.path, cale, MAX_PATH - 1);
+            job_nou.depth = job.depth + 1;
+
+            sem_wait(&jobs->sem_space);
+            sem_wait(&jobs->sem_lock);
+            jobs->buffer[jobs->tail] = job_nou;
+            jobs->tail = (jobs->tail + 1) % MAX_JOBS;
+            jobs->count++;
+            sem_post(&jobs->sem_lock);
+            sem_post(&jobs->sem_items);
+
+        } else if (S_ISREG(st.st_mode)) 
+        {
+            FileRecord rec;
+            memset(&rec, 0, sizeof(FileRecord));
+            strncpy(rec.path, cale, MAX_PATH - 1);
+            rec.size  = st.st_size;
+            rec.mtime = st.st_mtime;
+            rec.mode  = st.st_mode;
+            rec.uid   = st.st_uid;
+            rec.gid   = st.st_gid;
+            calculeaza_sha256(cale, rec.sha256);
+
+            sem_wait(&canal->sem_space);
+            sem_wait(&canal->sem_lock);
+            canal->buffer[canal->tail] = rec;
+            canal->tail = (canal->tail + 1) % MAX_RESULTS;
+            canal->count++;
+            sem_post(&canal->sem_lock);
+            sem_post(&canal->sem_items);
+
+            stats->files_emitted++;
+            stats->bytes_emitted += st.st_size;
+        }
+    }
+
+    closedir(dir);
+}
+
 void calculeaza_sha256(const char *path, unsigned char *hash);
 
 int main(int argc, char *argv[])
@@ -54,17 +141,22 @@ int main(int argc, char *argv[])
     gettimeofday(&start, NULL);
     while (1) 
     {
-        if (sem_trywait(&jobs->sem_items) == -1) 
-        {
-            sem_wait(&jobs->sem_lock);
-            int active = jobs->active_jobs;
-            int count  = jobs->count;
-            sem_post(&jobs->sem_lock);
-            if (active == 0 && count == 0)
-                break; 
+    
+        sem_wait(&jobs->sem_lock);
+        int count  = jobs->count;
+        int active = jobs->active_jobs;
+        sem_post(&jobs->sem_lock);
+
+        if (count == 0 && active == 0) {
+            break;
+        }
+
+        if (count == 0) {
             usleep(1000);
             continue;
         }
+
+        sem_wait(&jobs->sem_items);
         sem_wait(&jobs->sem_lock);
         Job job = jobs->buffer[jobs->head];
         jobs->head = (jobs->head + 1) % MAX_JOBS;
@@ -73,13 +165,15 @@ int main(int argc, char *argv[])
         sem_post(&jobs->sem_lock);
         sem_post(&jobs->sem_space);
 
-        proceseaza_job(job, header, jobs, canal, stats_proprii, header->max_depth);
+        proceseaza_job(job, header, jobs, canal, stats, header->max_depth);
+
+        /* marcam job-ul ca terminat */
         sem_wait(&jobs->sem_lock);
         jobs->active_jobs--;
         sem_post(&jobs->sem_lock);
 
-        stats_proprii->jobs_processed++;
-    }
+        stats->jobs_processed++;
+}
 
     gettimeofday(&end, NULL);
     stats_proprii->wall_time_ms =(end.tv_sec- start.tv_sec)  * 1000 +(end.tv_usec - start.tv_usec) / 1000;
