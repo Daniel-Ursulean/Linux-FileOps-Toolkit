@@ -61,7 +61,7 @@ function build ()
 
          mkdir -p bin
          local module_objs=$(ls tmp/obj/*.o | grep -v "main_")
-         gcc $CFLAGS "$obj" $module_objs -o "bin/$exe_name"
+         gcc $CFLAGS "$obj" $module_objs -o "bin/$exe_name" -lssl -lcrypto
       done
    fi
    return 0
@@ -97,19 +97,19 @@ function clean ()
 function test ()
 {
    mkdir -p reports
-   echo "Rezultate" > reports/T3_tests.txt
+   echo "Rezultate" > reports/tests.txt
 
    for fis in $(find tests -name "*.sh")
    do
       bash "$fis"
       if [ $? -ne 0 ] ; then
-         echo "Test $fis: FAIL" >> reports/T3_tests.txt
+         echo "Test $fis: FAIL" >> reports/tests.txt
       else
-         echo "Test $fis: PASS" >> reports/T3_tests.txt
+         echo "Test $fis: PASS" >> reports/tests.txt
       fi
    done
 
-   if grep -q "FAIL" reports/T3_tests.txt; then
+   if grep -q "FAIL" reports/tests.txt; then
       return 1
    else
       return 0

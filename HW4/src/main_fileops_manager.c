@@ -5,6 +5,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <stdlib.h>
 #include <time.h>
 #include "../include/ipc_format.h"
 
@@ -153,13 +154,13 @@ void verify_db(char *db_path)
     if (strncmp(h.magic, DB_MAGIC, 4) != 0) {
         fprintf(stderr, "Eroare: magic invalid\n");
         close(fd); exit(1);
-
+    }
     if (h.format_version != DB_VERSION) {
         fprintf(stderr, "Eroare: versiune invalida\n");
         close(fd); exit(1);
     }
 
-    long asteptat = sizeof(DbHeader) + h.file_record_count * sizeof(FileRecord)+ h.worker_count      * sizeof(WorkerStats);
+    long asteptat = sizeof(DbHeader) + h.file_record_count * sizeof(FileRecord)+ h.worker_count* sizeof(WorkerStats);
     long actual = lseek(fd, 0, SEEK_END);
 
     if (actual != asteptat) 
@@ -171,6 +172,7 @@ void verify_db(char *db_path)
     close(fd);
     printf("DB valid\n");
     exit(0);
+    
 }
 
 void dump_db(char *db_path)
